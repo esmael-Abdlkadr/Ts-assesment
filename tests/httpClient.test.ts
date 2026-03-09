@@ -22,12 +22,39 @@ describe("HttpClient OAuth2 behavior", () => {
   });
 
   test("api=true refreshes when token is a plain object", () => {
-    // This is the key failing case.
     const c = new HttpClient();
     c.oauth2Token = { accessToken: "stale", expiresAt: 0 };
 
     const resp = c.request("GET", "/me", { api: true });
 
     expect(resp.headers.Authorization).toBe("Bearer fresh-token");
+  });
+
+  test("api=true refreshes when token is expired", () => {
+    const c = new HttpClient();
+    c.oauth2Token = new OAuth2Token("expired-token", 0);
+
+    const resp = c.request("GET", "/me", { api: true });
+
+    expect(resp.headers.Authorization).toBe("Bearer fresh-token");
+  });
+
+  test("api=false does not set Authorization header", () => {
+    const c = new HttpClient();
+    c.oauth2Token = new OAuth2Token("ok", Math.floor(Date.now() / 1000) + 3600);
+
+    const resp = c.request("GET", "/public");
+
+    expect(resp.headers.Authorization).toBeUndefined();
+  });
+
+  test("plain object token does not leak into header", () => {
+    const c = new HttpClient();
+    c.oauth2Token = { accessToken: "stale", expiresAt: 0 };
+
+    const resp = c.request("GET", "/me", { api: true });
+
+    expect(resp.headers.Authorization).not.toContain("stale");
+    expect(c.oauth2Token).toBeInstanceOf(OAuth2Token);
   });
 });
